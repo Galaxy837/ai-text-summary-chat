@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI文本摘要与智能问答系统</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box; font-family: 'Microsoft Yahei', sans-serif;}
+        body {background: #f5f7fa; padding: 20px;}
+        .container {max-width: 800px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 30px; box-shadow: 0 2px 12px rgba(0,0,0,0.1);}
+        .info {font-size: 18px; color: #2563eb; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid #e5e7eb;}
+        h1 {color: #1f2937; margin-bottom: 20px; text-align: center;}
+        .section {margin-bottom: 30px;}
+        h2 {color: #374151; margin-bottom: 15px; font-size: 20px;}
+        textarea {width: 100%; height: 150px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; resize: vertical; font-size: 15px; margin-bottom: 15px;}
+        .param-group {display: flex; gap: 20px; margin-bottom: 15px; flex-wrap: wrap;}
+        .param-item {display: flex; align-items: center; gap: 8px;}
+        label {font-size: 14px; color: #4b5563;}
+        input[type="number"], input[type="text"] {width: 80px; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px;}
+        button {padding: 10px 25px; background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; transition: background 0.3s;}
+        button:hover {background: #1d4ed8;}
+        .result {margin-top: 15px; padding: 15px; background: #f3f4f6; border-radius: 8px; min-height: 80px; white-space: pre-wrap; line-height: 1.6;}
+        .error {color: #dc2626;}
+        .tip {font-size: 13px; color: #6b7280; margin-top: 8px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI文本摘要与智能问答系统</h1>
+        <!-- 固定显示学号姓名 -->
+        <div class="info">
+            学号：<span id="studentId">423830112</span> &nbsp;&nbsp; 姓名：<span id="studentName">杜彦苇</span>
+        </div>
+
+        <!-- 文本摘要模块 -->
+        <div class="section">
+            <h2>📝 AI文本摘要</h2>
+            <textarea id="summaryInput" placeholder="请输入需要摘要的长文本，例如：一篇文章、一段新闻、一段笔记..."></textarea>
+            <div class="param-group">
+                <div class="param-item">
+                    <label>摘要长度（词数）：</label>
+                    <input type="number" id="summaryLength" value="50" min="10" max="200">
+                </div>
+                <div class="param-item">
+                    <label>生成温度（0-1）：</label>
+                    <input type="number" id="summaryTemp" value="0.7" min="0" max="1" step="0.1">
+                </div>
+            </div>
+            <button onclick="generateSummary()">生成摘要</button>
+            <div id="summaryResult" class="result"></div>
+        </div>
+
+        <!-- 智能问答模块 -->
+        <div class="section">
+            <h2>💬 AI智能问答</h2>
+            <textarea id="questionInput" placeholder="请输入你的问题，例如：这段文本的核心观点是什么？"></textarea>
+            <div class="param-group">
+                <div class="param-item">
+                    <label>回答长度（词数）：</label>
+                    <input type="number" id="answerLength" value="100" min="20" max="300">
+                </div>
+            </div>
+            <button onclick="generateAnswer()">生成回答</button>
+            <div id="answerResult" class="result"></div>
+        </div>
+
+        <p class="tip">注：本项目基于Chrome浏览器内置AI API，需使用Chrome 121+版本，开启AI实验功能后使用</p>
+    </div>
+
+    <script>
+        // ===================== 可调整参数（录屏重点展示）=====================
+        const DEFAULT_PARAMS = {
+            summaryLength: 50,    // 默认摘要长度
+            summaryTemp: 0.7,     // 默认摘要温度
+            answerLength: 100     // 默认回答长度
+        };
+
+        // 检查浏览器AI支持
+        async function checkAISupport() {
+            if (!('ai' in window) || !('languageModel' in window.ai)) {
+                alert("当前浏览器不支持内置AI API，请使用Chrome 121+版本，并开启AI实验功能");
+                return false;
+            }
+            return true;
+        }
+
+        // 生成文本摘要
+        async function generateSummary() {
+            if (!await checkAISupport()) return;
+            const input = document.getElementById('summaryInput').value.trim();
+            if (!input) {
+                document.getElementById('summaryResult').innerHTML = '<span class="error">请输入需要摘要的文本</span>';
+                return;
+            }
+
+            const length = parseInt(document.getElementById('summaryLength').value);
+            const temp = parseFloat(document.getElementById('summaryTemp').value);
+
+            document.getElementById('summaryResult').textContent = "AI生成中...";
+
+            try {
+                const session = await window.ai.languageModel.create({
+                    temperature: temp,
+                    topK: 40
+                });
+
+                const prompt = `请将以下文本总结为${length}词左右的摘要，保留核心信息：\n\n${input}`;
+                const result = await session.prompt(prompt);
+                document.getElementById('summaryResult').textContent = result;
+                session.destroy();
+            } catch (err) {
+                document.getElementById('summaryResult').innerHTML = `<span class="error">生成失败：${err.message}</span>`;
+            }
+        }
+
+        // 生成智能回答
+        async function generateAnswer() {
+            if (!await checkAISupport()) return;
+            const input = document.getElementById('summaryInput').value.trim();
+            const question = document.getElementById('questionInput').value.trim();
+
+            if (!input || !question) {
+                document.getElementById('answerResult').innerHTML = '<span class="error">请先输入文本和问题</span>';
+                return;
+            }
+
+            const length = parseInt(document.getElementById('answerLength').value);
+
+            document.getElementById('answerResult').textContent = "AI生成中...";
+
+            try {
+                const session = await window.ai.languageModel.create({
+                    temperature: 0.7,
+                    topK: 40
+                });
+
+                const prompt = `基于以下文本，回答问题：${question}\n\n文本内容：${input}\n\n请用${length}词左右回答，基于文本内容，不要编造信息。`;
+                const result = await session.prompt(prompt);
+                document.getElementById('answerResult').textContent = result;
+                session.destroy();
+            } catch (err) {
+                document.getElementById('answerResult').innerHTML = `<span class="error">生成失败：${err.message}</span>`;
+            }
+        }
+
+        // 页面加载时初始化参数
+        window.onload = () => {
+            document.getElementById('summaryLength').value = DEFAULT_PARAMS.summaryLength;
+            document.getElementById('summaryTemp').value = DEFAULT_PARAMS.summaryTemp;
+            document.getElementById('answerLength').value = DEFAULT_PARAMS.answerLength;
+        };
+    </script>
+</body>
+</html>
